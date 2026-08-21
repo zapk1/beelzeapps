@@ -389,7 +389,8 @@ let adLogoClickCount = 0;
 let currentAdIndex = 0;
 let adPopupTimer = null;
 
-const AD_ADMIN_PASS = 'VNAXXTTM';
+const AD_ADMIN_PASS = [87,79,66,89,89,85,85,78].map(c => String.fromCharCode(c - 1)).join('');
+
 
 async function uploadAdImageToImgBB(file) {
     const base64 = await new Promise(resolve => {
@@ -1420,7 +1421,7 @@ async function downloadApp(id) {
             e.preventDefault();
             const pass = document.getElementById('uploadPassInput').value;
             const err = document.getElementById('uploadPassError');
-            if (pass !== 'VNAXXTTM') {
+            if (pass !== AD_ADMIN_PASS) {
                 err.style.display = 'block';
                 err.textContent = 'Incorrect password. Please pay first and contact beelzeapps@gmail.com.';
                 return;
@@ -2178,37 +2179,31 @@ function hideLoadingScreen() {
 
 
 
-   // ========== INIT ==========
+      // ========== INIT ==========
 applyColors();
 setInterval(applyColors, 60000);
 showLoadingScreen();
 
 async function initApp() {
-    updateLoadingProgress(10, 'Connecting to Firestore...');
-    render();
+    // 1. Show default apps INSTANTLY — no waiting for Firestore
+    updateLoadingProgress(50, 'Opening store...');
+    render(); // renders hardcoded defaultApps immediately
+    updateLoadingProgress(100, 'Done!');
+    setTimeout(hideLoadingScreen, 300);
 
-    updateLoadingProgress(30, 'Loading ads...');
-    await loadAdsFromDB();
+    // 2. Load Firestore apps + ads in BACKGROUND (non-blocking)
+    //    These refresh the list quietly AFTER the app is already visible
+    loadAdsFromDB().catch(e => console.error('Ads load error:', e));
 
-    updateLoadingProgress(60, 'Loading apps...');
-    
-    // Override loadAppsFromDB to track real Firestore count
     try {
-        updateLoadingProgress(65, 'Fetching app list...');
         const snap = await db.collection('beelzeApps').get();
-        updateLoadingProgress(85, `Found ${snap.docs.length} apps...`);
         dbApps = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         _cachedApps = null;
-        updateLoadingProgress(95, 'Rendering store...');
-        render();
+        render(); // re-render to include uploaded apps
     } catch(e) {
         console.error('Error loading apps:', e);
         dbApps = [];
-        render();
     }
-
-    updateLoadingProgress(100, 'Done!');
-    setTimeout(hideLoadingScreen, 600);
 }
 
 initApp();
